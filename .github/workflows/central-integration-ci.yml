@@ -16,6 +16,7 @@ on:
       - 'scripts/test_operational_statuses.py'
       - 'scripts/test_table_height.py'
       - 'scripts/test_mrp_sync_timeout.py'
+      - 'scripts/test_for022_separation.py'
       - 'requirements.txt'
       - '.github/workflows/central-integration-ci.yml'
   workflow_dispatch:
@@ -43,6 +44,8 @@ jobs:
         run: python scripts/test_table_height.py
       - name: Validar correção de timeout do MRP sem perder alertas
         run: python scripts/test_mrp_sync_timeout.py
+      - name: Testar leitura da coluna de separação do FOR022
+        run: python scripts/test_for022_separation.py
       - name: Validar pontos da Central
         run: |
           python - <<'PY'
