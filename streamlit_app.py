@@ -1,12 +1,13 @@
 from pathlib import Path
 from html import escape
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from io import BytesIO
 import os
 import re
 import json
 import base64
+import unicodedata
 
 import pandas as pd
 import streamlit as st
@@ -1022,8 +1023,24 @@ def read_macro_schedule(uploaded_file):
         raw = uploaded_file.copy()
     else:
         raw = _read_excel_bytes_cached(uploaded_file.getvalue(), "Datas esperadas")
-    if raw.shape[1] < 22:
-        raise ValueError("A aba 'Datas esperadas' não possui a coluna V esperada para Separação.")
+    if raw.shape[1] < 4:
+        raise ValueError("A aba 'Datas esperadas' não possui as colunas de identificação da OP.")
+
+    # O FOR022 pode mudar a posição da coluna sem mudar seu significado.
+    # O pandas acrescenta .1, .2 etc. a títulos repetidos; conte-os como ambíguos.
+    separation_columns = []
+    for idx, header in enumerate(raw.columns):
+        label = unicodedata.normalize("NFKD", str(header).strip().casefold())
+        label = "".join(ch for ch in label if not unicodedata.combining(ch))
+        label = re.sub(r"\.\d+$", "", label).strip()
+        label = re.sub(r"\s+", " ", label)
+        if label in {"separacao", "data separacao", "data de separacao"}:
+            separation_columns.append(idx)
+    if len(separation_columns) != 1:
+        raise ValueError(
+            "A aba 'Datas esperadas' precisa ter uma única coluna de Separação. "
+            "A base anterior foi preservada."
+        )
 
     base = pd.DataFrame(
         {
@@ -1031,7 +1048,7 @@ def read_macro_schedule(uploaded_file):
             "psy": raw.iloc[:, 1].fillna("").astype(str).str.strip(),
             "cliente": raw.iloc[:, 2].fillna("").astype(str).str.strip(),
             "produto": raw.iloc[:, 3].fillna("").astype(str).str.strip(),
-            "data_separacao": parse_dates(raw.iloc[:, 21]),
+            "data_separacao": parse_dates(raw.iloc[:, separation_columns[0]]),
         }
     )
     base = base[base["op"] != ""].copy()
